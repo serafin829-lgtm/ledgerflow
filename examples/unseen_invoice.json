@@ -1,0 +1,10 @@
+{
+  "invoice_number": "INV-UNSEEN-901",
+  "customer_name": "Helios Solar GmbH",
+  "customer_email": "finance@helios-solar.example",
+  "amount_due": "12.400,50",
+  "amount_paid": "2.400,50",
+  "currency": "EUR",
+  "due_date": "01/11/2026",
+  "as_of_date": "2026-12-28"
+}

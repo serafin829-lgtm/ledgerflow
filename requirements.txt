@@ -1,0 +1,2 @@
+fi-instrumentation-otel>=1.5
+agent-learning-kit>=0.3

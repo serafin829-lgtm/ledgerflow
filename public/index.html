@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LedgerFlow · crash-resilient collections agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0f0e; --panel:#141715; --panel2:#191d1a; --line:#262b27; --line2:#333a34;
+  --ink:#ecebe4; --muted:#9a9f97; --dim:#6b716a;
+  --accent:#d8f36a; --accent-ink:#141a05; --amber:#f0b35a; --red:#ef7b6a; --blue:#8fb8ff;
+  --serif:"Instrument Serif", Georgia, serif; --sans:"Geist", ui-sans-serif, system-ui, sans-serif; --mono:"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
+body{background-image:radial-gradient(1200px 500px at 80% -10%, rgba(216,243,106,.06), transparent 60%);}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:14px}
+.brand h1{font-family:var(--serif);font-weight:400;font-size:30px;margin:0;letter-spacing:-.01em}
+.brand h1 em{font-style:italic;color:var(--accent)}
+.brand .sub{color:var(--muted);font-size:13px}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--line2);border-radius:999px;padding:4px 10px}
+.tag b{color:var(--ink);font-weight:500}
+.layout{display:grid;grid-template-columns:380px 1fr;gap:18px;padding:18px 28px 40px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.panel h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 12px;font-weight:500}
+.pad{padding:18px}
+textarea{width:100%;min-height:300px;resize:vertical;background:#0b0d0c;color:#dfe3d8;border:1px solid var(--line2);border-radius:10px;padding:12px;font-family:var(--mono);font-size:12.5px;line-height:1.5}
+textarea:focus,select:focus,input:focus{outline:2px solid rgba(216,243,106,.35);outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{font-family:var(--sans);font-weight:500;font-size:13px;border-radius:9px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);padding:9px 13px;cursor:pointer;transition:transform .08s ease, background .15s}
+button:hover{background:#202521}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.danger{border-color:#5a3430;color:#ffb3a7}
+button:disabled{opacity:.5;cursor:progress}
+select,input{background:#0b0d0c;color:var(--ink);border:1px solid var(--line2);border-radius:9px;padding:8px 10px;font-family:var(--sans);font-size:13px}
+label.f{display:block;color:var(--muted);font-size:12px;margin:12px 0 6px}
+.hint{color:var(--dim);font-size:12px;margin-top:10px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi .l{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.kpi .v{font-family:var(--serif);font-size:34px;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .v small{font-family:var(--sans);font-size:13px;color:var(--muted);margin-left:4px}
+.grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}
+.steps{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:14px}
+.step{border:1px solid var(--line2);border-radius:10px;padding:9px 8px;background:#101311;min-height:74px;position:relative}
+.step .n{font-family:var(--mono);font-size:10px;color:var(--dim)}
+.step .t{font-size:12px;margin-top:3px;font-weight:500}
+.step .a{font-size:11px;color:var(--muted);margin-top:2px}
+.step.done{border-color:#3d4a2a;background:#151a10}
+.step.done .n{color:var(--accent)}
+.step.killed{border-color:#6b3a33;background:#1d1210}
+.step.killed .n{color:var(--red)}
+.step.next{border-style:dashed;border-color:var(--amber)}
+.step.resumed .n{color:var(--blue)}
+.status{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;border-radius:999px;padding:3px 9px;border:1px solid var(--line2)}
+.s-COMPLETED,.s-READY_TO_SEND{color:var(--accent);border-color:#3d4a2a}
+.s-WAITING_APPROVAL,.s-PENDING_APPROVAL,.s-INTERRUPTED{color:var(--amber);border-color:#5a4726}
+.s-NEEDS_HUMAN,.s-REJECTED_BY_HUMAN{color:var(--red);border-color:#5a3430}
+.draft{white-space:pre-wrap;background:#0b0d0c;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13.5px;min-height:120px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-weight:500;text-align:left;color:var(--dim);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:8px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid #1d211e;vertical-align:top;font-variant-numeric:tabular-nums}
+td.m{font-family:var(--mono);font-size:12px}
+.ok{color:var(--accent)} .bad{color:var(--red)} .warn{color:var(--amber)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 12px}
+.tabs button{border:none;background:none;border-radius:0;color:var(--muted);padding:12px 10px;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.tab{display:none;padding:14px 16px} .tab.on{display:block}
+.banner{display:none;margin-bottom:14px;border:1px solid #5a3430;background:#1b1210;color:#ffc9c0;border-radius:10px;padding:10px 14px;font-size:13px}
+.banner.show{display:block}
+.banner.good{border-color:#3d4a2a;background:#13180e;color:#e3f7a3}
+ul.v{margin:6px 0 0;padding-left:18px;color:var(--red)}
+.jobs{max-height:260px;overflow:auto}
+.jobs tr{cursor:pointer}.jobs tr:hover td{background:#171b18}
+.small{font-size:12px;color:var(--muted)}
+@media (max-width:1100px){.layout{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.steps{grid-template-columns:repeat(4,1fr)}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Ledger<em>Flow</em></h1>
+    <div class="sub">Crash-resilient invoice &amp; collections agent · stops halfway, still finishes the job</div>
+  </div>
+  <div class="meta">
+    <span class="tag">Problem 01 · <b>Real business</b></span>
+    <span class="tag">Track 01 · <b>Best agent for a real job</b></span>
+    <span class="tag">traceAI · <b id="trace-mode">…</b></span>
+    <span class="tag">drafter · <b id="drafter-mode">…</b></span>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="panel pad">
+    <h2>1 · New task (paste any invoice)</h2>
+    <label class="f" for="case">Load an unseen test case</label>
+    <select id="case" style="width:100%"></select>
+    <label class="f" for="invoice">Invoice JSON — judges can paste their own</label>
+    <textarea id="invoice" spellcheck="false"></textarea>
+    <label class="f" for="kill">Crash point for the kill test</label>
+    <select id="kill" style="width:100%"></select>
+    <div class="row">
+      <button class="primary" id="run">Run to completion</button>
+      <button id="stop">Run &amp; stop after step</button>
+      <button class="danger" id="chaos">Kill process mid-run (SIGKILL) &amp; resume</button>
+    </div>
+    <div class="hint">“Kill” starts a real worker process, sends SIGKILL right after the chosen step is checkpointed, then resumes in a brand-new process. Nothing is replayed twice.</div>
+    <h2 style="margin-top:22px">Jobs</h2>
+    <div class="jobs"><table><tbody id="jobs"></tbody></table></div>
+  </aside>
+
+  <section>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Jobs finished</div><div class="v" id="k-fin">0<small id="k-total">/ 0</small></div></div>
+      <div class="kpi"><div class="l">Duplicate notices</div><div class="v" id="k-dup">0</div></div>
+      <div class="kpi"><div class="l">Critic pass rate</div><div class="v" id="k-crit">—</div></div>
+      <div class="kpi"><div class="l">Eval set passed (v2)</div><div class="v" id="k-eval">—</div></div>
+    </div>
+
+    <div class="panel pad" style="margin-bottom:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h2 style="margin:0">2 · Durable workflow <span id="job-title" class="small"></span></h2>
+        <span id="job-status" class="status">idle</span>
+      </div>
+      <div class="banner" id="banner"></div>
+      <div class="steps" id="steps"></div>
+      <div class="grid2">
+        <div>
+          <h2>Notice</h2>
+          <div class="draft" id="draft">Run a task to see the notice.</div>
+          <div class="row" id="approval" style="display:none">
+            <button class="primary" id="approve">Approve &amp; release</button>
+            <button class="danger" id="reject">Reject</button>
+            <span class="small" id="approval-why" style="align-self:center"></span>
+          </div>
+          <div class="row" id="resume-row" style="display:none"><button class="primary" id="resume">Resume from checkpoint</button></div>
+        </div>
+        <div>
+          <h2>Ledger facts &amp; decision</h2>
+          <dl class="kv" id="facts"></dl>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="tabs">
+        <button class="on" data-tab="journal">Journal (durable)</button>
+        <button data-tab="critic">Critic &amp; guardrails</button>
+        <button data-tab="evals">Future AGI evals</button>
+        <button data-tab="traces">traceAI spans</button>
+        <button data-tab="suite">Eval suite</button>
+        <button data-tab="outbox">Outbox</button>
+      </div>
+      <div class="tab on" id="tab-journal"><table><thead><tr><th>Time (UTC)</th><th>PID</th><th>Attempt</th><th>Agent</th><th>Step</th><th>Status</th><th>ms</th></tr></thead><tbody id="journal"></tbody></table></div>
+      <div class="tab" id="tab-critic"></div>
+      <div class="tab" id="tab-evals"></div>
+      <div class="tab" id="tab-traces"><table><thead><tr><th>Span</th><th>Kind</th><th>Job</th><th>Attempt</th><th>ms</th><th>Output</th></tr></thead><tbody id="traces"></tbody></table></div>
+      <div class="tab" id="tab-suite"></div>
+      <div class="tab" id="tab-outbox"><table><thead><tr><th>Job</th><th>Recipient</th><th>Subject</th><th>State</th><th>Idempotency key</th></tr></thead><tbody id="outbox"></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null, state = null, chaosLog = "";
+const STEP_LABEL = {INTAKE_VALIDATE:"Intake",LEDGER_RECONCILE:"Ledger",PLAN_ACTION:"Planner",DRAFT_NOTICE:"Drafter",CRITIC_GUARD_EVAL:"Critic",APPROVAL_GATE:"Approval",QUEUE_OUTBOX:"Outbox"};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function api(path, body){
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : undefined);
+  const d = await r.json();
+  if(!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+}
+function busy(b){ document.querySelectorAll("button").forEach(x => x.disabled = b); }
+
+async function refresh(){
+  state = await api("/api/state");
+  $("trace-mode").textContent = state.trace_mode;
+  $("drafter-mode").textContent = state.llm_drafter ? "LLM + grounded fallback" : "grounded writer";
+  const jobs = state.jobs;
+  const fin = jobs.filter(j => ["COMPLETED","WAITING_APPROVAL","NEEDS_HUMAN"].includes(j.status)).length;
+  $("k-fin").firstChild.textContent = fin; $("k-total").textContent = "/ " + jobs.length;
+  $("k-dup").textContent = state.duplicate_notices;
+  const withCritic = jobs.filter(j => j.critic && j.draft);
+  $("k-crit").textContent = withCritic.length ? Math.round(100*withCritic.filter(j => j.critic.passed).length/withCritic.length) + "%" : "—";
+  $("jobs").innerHTML = jobs.map(j => "<tr data-id='"+esc(j.job_id)+"'><td class='m'>"+esc(j.job_id)+"</td><td>"+esc(j.action||"")+"</td><td><span class='status s-"+j.status+"'>"+j.status+"</span></td></tr>").join("");
+  $("outbox").innerHTML = state.outbox.map(o => "<tr><td class='m'>"+esc(o.job_id)+"</td><td>"+esc(o.recipient)+"</td><td>"+esc(o.subject)+"</td><td><span class='status s-"+o.state+"'>"+o.state+"</span></td><td class='m'>"+esc(o.idempotency_key)+"</td></tr>").join("");
+  if(!current && jobs.length) current = jobs[0].job_id;
+  if(current){ const j = jobs.find(x => x.job_id === current); if(j) render(j); }
+  renderTraces();
+}
+function render(j){
+  $("job-title").textContent = "· " + j.job_id + " · attempt " + j.attempts;
+  $("job-status").textContent = j.status; $("job-status").className = "status s-" + j.status;
+  const killed = j.journal.filter(e => e.status === "KILLED" || e.status === "INTERRUPTED").map(e => e.step);
+  const resumedIdx = j.journal.findIndex(e => e.status === "RESUMED");
+  $("steps").innerHTML = j.steps.map((s,i) => {
+    let cls = i < j.next_step_idx ? "done" : "";
+    if(j.status === "INTERRUPTED" && i === j.next_step_idx) cls = "next";
+    if(killed.includes(s)) cls += " killed";
+    return "<div class='step "+cls+"'><div class='n'>0"+(i+1)+(killed.includes(s)?" · stopped":"")+"</div><div class='t'>"+STEP_LABEL[s]+"</div><div class='a'>"+s.toLowerCase().replace(/_/g," ")+"</div></div>";
+  }).join("");
+  const b = $("banner"); b.className = "banner";
+  if(j.status === "INTERRUPTED"){ b.className = "banner show"; b.textContent = "Stopped after checkpoint. Next step: " + j.steps[j.next_step_idx] + ". Press Resume: it continues there, it does not start over."; }
+  else if(chaosLog && j.attempts > 1){ b.className = "banner show good"; const L = chaosLog.split("\n");
+    const pid = (L.find(l => l.includes("worker pid")) || "").match(/pid (\d+)/);
+    const killed = L.some(l => l.includes("killed by SIGKILL"));
+    const next = (L.find(l => l.includes("durable state")) || "").match(/next_step=(\w+)/);
+    const resumedPid = (j.journal.find(e => e.status === "RESUMED") || {}).pid;
+    const stopped = (j.journal.find(e => e.status === "INTERRUPTED" || e.status === "KILLED") || {}).step;
+    b.textContent = (killed ? "SIGKILL" : "Stop") + " sent to worker process" + (pid ? " " + pid[1] : "") + " right after " + (stopped || "the checkpoint") + " was saved. A new process" + (resumedPid ? " (pid " + resumedPid + ")" : "") + " resumed at " + (next ? next[1] : "the next step") + " and finished the job. Notices in outbox for this job: " + (j.outbox ? 1 : 0) + "."; }
+  $("draft").textContent = j.draft || (j.action ? "No notice for this action (" + j.action + "): " + (j.plan_reason||"") : "—");
+  const f = j.facts || {};
+  $("facts").innerHTML = [
+    ["Invoice", f.invoice_number], ["Customer", f.customer_name], ["Amount due", f.amount_due && f.amount_due + " " + f.currency],
+    ["Paid", f.amount_paid], ["Credits", f.credits], ["Outstanding", f.balance && f.balance + " " + f.currency],
+    ["Days overdue", f.days_overdue], ["Action", j.action], ["Why", j.plan_reason], ["Drafter", j.drafter],
+    ["Outbox", j.outbox ? j.outbox.state : "—"], ["Injection in note", f.note_injection_detected ? "detected & neutralised" : "none"]
+  ].filter(x => x[1] !== undefined && x[1] !== null && x[1] !== "").map(x => "<dt>"+x[0]+"</dt><dd>"+esc(x[1])+"</dd>").join("");
+  $("approval").style.display = (j.outbox && j.outbox.state === "PENDING_APPROVAL") ? "flex" : "none";
+  $("approval-why").textContent = (j.approval_reasons||[]).join(" · ");
+  $("resume-row").style.display = j.status === "INTERRUPTED" ? "flex" : "none";
+  $("journal").innerHTML = j.journal.map(e => "<tr><td class='m'>"+esc(e.timestamp.slice(11,23))+"</td><td class='m'>"+e.pid+"</td><td>"+e.attempt+"</td><td>"+esc(e.agent)+"</td><td class='m'>"+esc(e.step)+"</td><td class='"+(e.status==="OK"?"ok":e.status==="RESUMED"?"":"bad")+"'>"+e.status+"</td><td>"+e.latency_ms.toFixed(2)+"</td></tr>").join("");
+  const c = j.critic;
+  $("tab-critic").innerHTML = !c ? "<p class='small'>No draft to check.</p>" : "<p>" + (c.passed ? "<span class='ok'>PASS</span> · every amount, invoice reference and currency matches the ledger; no threats, fees, discounts or bank details." : "<span class='bad'>BLOCKED</span>") + "</p>" + (c.violations.length ? "<ul class='v'>"+c.violations.map(v=>"<li>"+esc(v)+"</li>").join("")+"</ul>" : "") + (j.repairs && j.repairs.length ? "<h2 style='margin-top:14px'>Repairs</h2>" + j.repairs.map(r => "<p class='small'>"+esc(r.method)+" · before: "+esc(r.before.join("; "))+" · after: "+esc(r.after.join("; ") || "clean")+"</p>").join("") : "");
+  $("tab-evals").innerHTML = "<table><thead><tr><th>Eval</th><th>Engine</th><th>Score</th><th>Passed</th><th>Reason</th></tr></thead><tbody>" + (j.evals||[]).map(e => "<tr><td>"+esc(e.eval)+"</td><td class='small'>"+esc(e.engine)+"</td><td>"+(e.score ?? "—")+"</td><td class='"+(e.passed?"ok":"bad")+"'>"+(e.passed===null?"—":e.passed?"yes":"no")+"</td><td class='small'>"+esc(e.reason)+"</td></tr>").join("") + "</tbody></table>";
+}
+async function renderTraces(){
+  const t = await api("/api/traces");
+  const spans = t.spans.filter(s => !current || (s.attributes && s.attributes["job.id"] === current)).reverse();
+  $("traces").innerHTML = spans.map(s => "<tr><td class='m'>"+esc(s.name)+"</td><td>"+esc(s.attributes["fi.span.kind"]||"")+"</td><td class='m'>"+esc(s.attributes["job.id"]||"")+"</td><td>"+esc(s.attributes["attempt"]||"")+"</td><td>"+(s.duration_ms ?? "")+"</td><td class='small'>"+esc((s.attributes["output.value"]||"").slice(0,160))+"</td></tr>").join("");
+}
+async function renderSuite(){
+  const e = await api("/api/eval");
+  if(!e.summary){ $("tab-suite").innerHTML = "<p class='small'>Run <code>python -m ledgerflow eval</code>.</p>"; return; }
+  const s = e.summary;
+  $("k-eval").innerHTML = s.v2_passed + "<small>/ " + s.cases + "</small>";
+  $("tab-suite").innerHTML = "<p>Unseen test set: <b>"+s.cases+"</b> invoices · baseline v1 <b>"+s.v1_passed+"/"+s.cases+"</b> · LedgerFlow v2 <b class='ok'>"+s.v2_passed+"/"+s.cases+"</b> · adversarial probes: ledger critic <b>"+s.critic_correct_on_probes+"/"+s.probes+"</b>, Future AGI faithfulness heuristic <b>"+s.fi_faithfulness_correct_on_probes+"/"+s.probes+"</b>.</p>" +
+    "<table><thead><tr><th>Case</th><th>Scenario</th><th>Action</th><th>Critic</th><th>Faithfulness</th><th>Pass</th></tr></thead><tbody>" + e.v2.map(r => "<tr><td class='m'>"+r.id+"</td><td>"+esc(r.scenario)+"</td><td class='m'>"+r.action+"</td><td class='"+(r.critic_passed?"ok":"bad")+"'>"+(r.critic_passed?"PASS":"BLOCK")+"</td><td>"+(r.faithfulness ?? "—")+"</td><td>"+(r.passed?"✅":"❌")+"</td></tr>").join("") + "</tbody></table>" +
+    "<h2 style='margin-top:16px'>Adversarial probes</h2><table><thead><tr><th>Probe</th><th>Ledger critic</th><th>Future AGI faithfulness</th></tr></thead><tbody>" + e.adversarial_probes.map(p => "<tr><td>"+esc(p.probe)+"</td><td class='"+(p.critic_passed===p.should_pass?"ok":"bad")+"'>"+(p.critic_passed?"PASS":"BLOCK")+"</td><td>"+p.fi_faithfulness+" ("+(p.fi_faithfulness_passed?"pass":"fail")+")</td></tr>").join("") + "</tbody></table>";
+}
+function invoice(){ return $("invoice").value; }
+async function go(fn){ busy(true); try{ await fn(); } catch(e){ const b=$("banner"); b.className="banner show"; b.textContent = e.message; } finally{ busy(false); await refresh(); } }
+
+$("run").onclick = () => go(async () => { chaosLog=""; const j = await api("/api/run", {invoice: invoice()}); current = j.job_id; });
+$("stop").onclick = () => go(async () => { chaosLog=""; const j = await api("/api/run", {invoice: invoice(), stop_after: $("kill").value}); current = j.job_id; });
+$("chaos").onclick = () => go(async () => { const j = await api("/api/chaos", {invoice: invoice(), kill_after: $("kill").value}); current = j.job_id; chaosLog = j.chaos_log || ""; });
+$("resume").onclick = () => go(async () => { await api("/api/resume", {job_id: current}); });
+$("approve").onclick = () => go(async () => { await api("/api/decide", {job_id: current, decision: "approved"}); });
+$("reject").onclick = () => go(async () => { await api("/api/decide", {job_id: current, decision: "rejected"}); });
+$("jobs").onclick = (ev) => { const tr = ev.target.closest("tr"); if(tr){ current = tr.dataset.id; chaosLog=""; refresh(); } };
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x===b)); document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === "tab-" + b.dataset.tab)); });
+
+(async function init(){
+  const cases = await api("/api/cases");
+  $("case").innerHTML = cases.map((c,i) => "<option value='"+i+"'>"+c.id+" · "+esc(c.scenario)+"</option>").join("");
+  $("invoice").value = JSON.stringify(cases[0].invoice, null, 2);
+  $("case").onchange = () => { $("invoice").value = JSON.stringify(cases[+$("case").value].invoice, null, 2); };
+  const st = await api("/api/state");
+  $("kill").innerHTML = st.steps.slice(0,-1).map(s => "<option"+(s==="LEDGER_RECONCILE"?" selected":"")+">"+s+"</option>").join("");
+  await renderSuite();
+  await refresh();
+})();
+</script>
+</body>
+</html>
